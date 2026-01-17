@@ -1,0 +1,61 @@
+import { GoogleGenAI, Type } from "@google/genai";
+
+const ai = new GoogleGenAI({
+  apiKey: process.env.GOOGLE_API_KEY
+});
+
+const SYSTEM_INSTRUCTION = `
+Você é um mestre tarólogo e místico com profundo conhecimento dos Arcanos Maiores.
+Analise as respostas do usuário e entregue uma leitura poética, profunda e acolhedora
+em português do Brasil, focada no ano de 2026.
+`;
+
+export default async function handler(req, res) {
+  if (req.method !== "POST") {
+    res.status(405).send("Method Not Allowed");
+    return;
+  }
+
+  try {
+    const answers = req.body;
+
+    const prompt = `
+Símbolo: ${answers.symbol}
+Área: ${answers.focusArea}
+Elemento: ${answers.element}
+Vibe: ${answers.vibe}
+`;
+
+    const response = await ai.models.generateContent({
+      model: "gemini-3-flash-preview",
+      contents: prompt,
+      config: {
+        systemInstruction: SYSTEM_INSTRUCTION,
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            arcanaName: { type: Type.STRING },
+            meaning: { type: Type.STRING },
+            personalReading: { type: Type.STRING },
+            advice: { type: Type.STRING },
+            spiritualMessage: { type: Type.STRING },
+            imagePrompt: { type: Type.STRING }
+          },
+          required: [
+            "arcanaName",
+            "meaning",
+            "personalReading",
+            "advice",
+            "spiritualMessage",
+            "imagePrompt"
+          ]
+        }
+      }
+    });
+
+    res.status(200).json(JSON.parse(response.text));
+  } catch (err) {
+    res.status(500).json({ error: "Erro ao gerar leitura" });
+  }
+}
